@@ -12,26 +12,34 @@ python3 -m unittest discover
 python3 -m pip install .        # optional; installs the gba-* scripts
 ```
 
-Every command has `--help`. For example, `gba-strings …` and `python3 -m gba_tools strings …` are equivalent after installation.
+Every command has `--help`. After installation, `gba-strings --help` and `python3 -m gba_tools strings --help` show the same options. Without installing, prefix the command name (without `gba-`) with `python3 -m gba_tools`.
 
 ## Examples
 
+Set these paths to local files from unobfuscated builds. `BASELINE_ELF` is only needed for the comparison.
+
 ```sh
-gba-strings game.gba --target-tree ../game-source --profile agbcc --count
-gba-strings game.elf --mode ascii --profile gcc --format tsv --limit 20
-gba-strings game.gba --mode pokemon --charmap charmap.txt --start 0x08300000 --end 0x08310000 --json
+ROM=./game.gba
+ELF=./game.elf
+CHARMAP=./charmap.txt
+BASELINE_ELF=./old.elf
+PROFILE=auto
 
-gba-text decode game.gba 0x083A0000 --length 64 --charmap charmap.txt
-gba-text encode 'Hello\p{PLAYER}!' --charmap charmap.txt --append FF
-gba-text dump --charmap charmap.txt --aliases-only --format json
+gba-strings "$ROM" --charmap "$CHARMAP" --profile "$PROFILE" --count
+gba-strings "$ELF" --mode ascii --profile "$PROFILE" --format tsv --limit 20
+gba-strings "$ROM" --mode pokemon --charmap "$CHARMAP" --start 0x08300000 --end 0x08400000 --json --limit 20
 
-gba-tables game.elf --charmap charmap.txt --min-entries 4 --json --limit 3
-gba-refs game.elf 0x08400000 --data-only --json
-gba-refs game.elf --strings --mode ascii --match 'Debug' --limit 10
-gba-syms game.elf --sections --format json
-gba-syms game.elf --symbols --match gText_
-gba-diff old.elf new.gba --left-profile gcc --right-profile clang --charmap charmap.txt
-gba-info game.gba
+gba-text decode "$ROM" 0x083ADF91 --length 32 --charmap "$CHARMAP"
+gba-text encode 'Hello\p{PLAYER}!' --charmap "$CHARMAP" --append FF
+gba-text dump --charmap "$CHARMAP" --aliases-only --format json --limit 10
+
+gba-tables "$ELF" --charmap "$CHARMAP" --profile "$PROFILE" --min-entries 4 --json --limit 3
+gba-refs "$ELF" 0x084433CC --data-only --json
+gba-refs "$ELF" --strings --mode ascii --match 'Debug' --limit 10
+gba-syms "$ELF" --sections --format json
+gba-syms "$ELF" --symbols --match gText_ --limit 10
+gba-diff "$BASELINE_ELF" "$ELF" --left-profile gcc --right-profile clang --charmap "$CHARMAP"
+gba-info "$ROM"
 ```
 
 Example locations are illustrative. Numeric locations accept decimal or `0x`-prefixed hexadecimal. Values in `0x08000000`–`0x09FFFFFF` denote ROM addresses (the full 32 MiB first Game Pak window); other values denote file offsets. For a raw ROM, address = `0x08000000` + offset. ELF file offsets are not ROM offsets: use the reported address or the mapped section. `--start` is inclusive, `--end` exclusive. JSON and TSV use integer offsets and addresses; human output displays hexadecimal. `--limit` limits rows printed, not work already needed to discover them; `--count` ignores the row limit.
@@ -62,8 +70,8 @@ A printable span is not necessarily text: tile graphics, compressed data and Thu
 ## Patch a copy
 
 ```sh
-gba-patch input.gba output.gba --byte 0x080000A0 51 --word 0x200 0x12345678 --dry-run
-gba-patch input.gba output.gba --bytes 0x200 '01 23 45 67' --range 0x240 0x248 FF
+gba-patch "$ROM" ./patched.gba --byte 0x080000A0 51 --word 0x200 0x12345678 --dry-run
+gba-patch "$ROM" ./patched.gba --bytes 0x200 '01 23 45 67' --range 0x240 0x248 FF
 ```
 
 Patch options can repeat; they apply in the order given. `--word` writes a 32-bit little-endian integer; `--range START END BYTE` fills `[START, END)`. No writes can extend the input. A real run requires a distinct, non-existing output file and never overwrites the source. If any patch touches the first `0xC0` bytes, the helper recomputes the cartridge header complement at `0xBD` from `0xA0`–`0xBC` after all edits. It does not repair game-internal checksums or validate patched code.
@@ -92,3 +100,7 @@ Before replacing actual text, verify that the encoded bytes fit the existing sto
 ## Proof matrix
 
 [Local proof and measured output](proof/REPORT.md) covers an Emerald AGBCC ROM, a fufufu modern GCC test ELF, the unobfuscated fufufu clang ROM/ELF, a full modern GCC Moemon Expansion ROM, and an RFU diagnostic branch ROM. Reproduce on your own local artifacts with `sh proof/run-proof.sh`. Neither ROMs nor ELFs nor game charmaps are shipped in this repository.
+
+## Related
+
+[fufufu’s O-MVLL build guide](https://github.com/ploppoke/pokeemerald-fufufu/blob/main/OBFUSCATION.md) covers build-side obfuscation. `gba-tools` is its companion for ROM dumping and inspection, not deobfuscation: the current dumpers target unobfuscated ROMs.
