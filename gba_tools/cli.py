@@ -14,6 +14,7 @@ from typing import Callable, Iterable, Sequence
 
 from .analysis import compare, pointer_tables, references
 from .charmap import Charmap, PREFERENCES, discover
+from .dump import MAX_PAYLOAD, string_records, validate_dump, write_records
 from .image import Image, ROM_BASE, ROM_LIMIT
 from .patch import HEADER_COMPLEMENT, Patch, header_complement, patch_file, rom_offset
 from .strings import PROFILES, ScanOptions, Scanner
@@ -160,16 +161,24 @@ def _strings_parser(parser: argparse.ArgumentParser) -> None:
     _scan_args(parser)
     _range_args(parser)
     parser.add_argument("--match", help="only show hits containing this exact substring")
-    _output_args(parser, ("human", "json", "tsv"), count=True)
+    _output_args(parser, ("human", "json", "jsonl", "tsv"), count=True)
 
 
 def _strings(args: argparse.Namespace) -> None:
+    canonical = args.format in ("jsonl", "tsv")
+    if canonical:
+        if args.count:
+            raise ValueError("--count is not a string dump; use --format human or json")
+        if args.max_length > MAX_PAYLOAD:
+            raise ValueError(f"version-one records support --max-length up to {MAX_PAYLOAD}")
     scan = _scanner(args, args.input)
     hits = (hit for hit in scan.extract() if args.match is None or args.match in hit.text)
     if args.count:
         counts = Counter(hit.encoding for hit in hits)
         _count(args, {"profile": scan.profile, "total": sum(counts.values()),
                       "ascii": counts["ascii"], "pokemon": counts["pokemon"]})
+    elif canonical:
+        write_records(string_records(scan, islice(hits, args.limit)), args.format, sys.stdout)
     else:
         _rows((hit.record(scan.image) for hit in hits), args.format,
               ("offset", "address", "section", "symbol", "encoding", "text", "byte_length", "terminator", "origin"),
@@ -197,9 +206,24 @@ def _text_parser(parser: argparse.ArgumentParser) -> None:
     _output_args(dump, ("human", "json", "tsv"))
     for cmd in (decode, encode, dump):
         _map_args(cmd)
+    validate = subs.add_parser("validate", help="validate a versioned JSONL or TSV string dump")
+    validate.add_argument("dump", type=Path, help="dump file or '-' for standard input")
+    validate.add_argument("--format", choices=("jsonl", "tsv"), help="infer from .tsv, otherwise JSONL")
+    validate.add_argument("--artifact", type=Path, help="check against the exact original ROM or ELF")
+    validate.add_argument("--charmap", type=Path, help="check Pokémon rendering against the original charmap")
 
 
 def _text(args: argparse.Namespace) -> None:
+    if args.action == "validate":
+        fmt = args.format or ("tsv" if args.dump.suffix.lower() == ".tsv" else "jsonl")
+        artifact = Image.read(args.artifact) if args.artifact is not None else None
+        if args.dump == Path("-"):
+            count = validate_dump(sys.stdin, fmt, artifact=artifact, charmap_path=args.charmap)
+        else:
+            with args.dump.open(encoding="utf-8", newline="") as stream:
+                count = validate_dump(stream, fmt, artifact=artifact, charmap_path=args.charmap)
+        print(f"valid v1 records: {count}")
+        return
     charmap = _load_map(args, getattr(args, "input", None), required=True)
     assert charmap is not None
     if args.action == "decode":

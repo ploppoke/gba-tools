@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 import re
-import unicodedata
 from typing import Literal
 
 Preference = Literal["latin", "japanese", "first", "last"]
@@ -47,6 +47,7 @@ class Decoded:
     terminator: int | None
     glyphs: int
     unknown: int
+    truncated: bool = False
 
 
 def _uncomment(line: str) -> str:
@@ -75,6 +76,7 @@ class Charmap:
             raise ValueError(f"unknown charmap preference: {preference}")
         self.mappings = tuple(mappings)
         self.preference = preference
+        self.source_sha256: str | None = None
         aliases: dict[bytes, list[Mapping]] = {}
         enc: dict[str, bytes] = {}
         widths: dict[bytes, int] = {}
@@ -158,6 +160,8 @@ class Charmap:
             elif literal in (r"\'", r"\\", r'\"'):
                 token, kind = literal[1:], "glyph"
             elif re.fullmatch(r"\\[!-~]", literal):
+                if literal == r"\x":
+                    raise ValueError(f"{source}:{lineno}: \\x is reserved for a raw byte")
                 token, kind = literal, "escape"
             elif "\\" not in literal:
                 token, kind = literal, "glyph"
@@ -170,11 +174,13 @@ class Charmap:
             mappings.append(Mapping(token, bytes.fromhex(re.sub(r"\s", "", sequence)), kind, lineno))
         if not mappings:
             raise ValueError(f"{source}: no mappings")
-        return cls(mappings, preference)
+        codec = cls(mappings, preference)
+        codec.source_sha256 = sha256(text.encode("utf-8")).hexdigest()
+        return codec
 
     @classmethod
     def load(cls, path: Path, preference: Preference = "latin") -> Charmap:
-        return cls.parse(path.read_text(encoding="utf-8-sig"), preference, str(path))
+        return cls.parse(path.read_bytes().decode("utf-8"), preference, str(path))
 
     def plain_bytes(self) -> bytes:
         """Single-byte glyphs and layout escapes usable as scan anchors."""
@@ -206,22 +212,26 @@ class Charmap:
         language = self.preference
         single = self._single
         glyphs = unknown = 0
+        truncated = False
         pos = start
         while pos < end:
             byte = data[pos]
             if byte in terminators:
                 return Decoded("".join(parts), pos - start, byte, glyphs, unknown)
             span = None
-            if byte in self._multi:
-                for sequence, entry in self._multi[byte]:
-                    if data.startswith(sequence, pos, end):
-                        span = sequence
-                        break
+            candidates = self._multi.get(byte, ())
+            for sequence, entry in candidates:
+                if data.startswith(sequence, pos, end):
+                    span = sequence
+                    break
             if span is None:
                 entry = single.get(byte)
                 if entry is None:
+                    remaining = end - pos
+                    truncated |= any(len(sequence) > remaining and sequence.startswith(data[pos:end])
+                                     for sequence, _ in candidates)
                     if strict:
-                        return Decoded("", pos - start, None, glyphs, unknown + 1)
+                        return Decoded("", pos - start, None, glyphs, unknown + 1, truncated)
                     parts.append(f"\\x{byte:02X}")
                     unknown += 1
                 else:
@@ -244,9 +254,10 @@ class Charmap:
             width = self._widths.get(span, 0) if span is not None else 0
             if width:
                 operand = data[pos:min(pos + width, end)]
+                truncated |= len(operand) < width
                 parts.extend(f"\\x{value:02X}" for value in operand)
                 pos += len(operand)
-        return Decoded("".join(parts), pos - start, None, glyphs, unknown)
+        return Decoded("".join(parts), pos - start, None, glyphs, unknown, truncated)
 
     def encode(self, text: str) -> bytes:
         out = bytearray()

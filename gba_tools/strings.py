@@ -13,8 +13,7 @@ from .image import Image, Region, SHF_MERGE, SHF_STRINGS, aligned_words
 Profile = Literal["auto", "agbcc", "gcc", "clang"]
 PROFILES = ("auto", "agbcc", "gcc", "clang")
 Mode = Literal["both", "ascii", "pokemon"]
-_ASCII = rb"[\x09\x0a\x0d\x20-\x7e]+"
-_ASCII_RUN = re.compile(_ASCII)
+ASCII_RUN = re.compile(rb"[\x09\x0a\x0d\x20-\x7e]+")
 _ASCII_CORE = re.compile(rb"[A-Za-z0-9]")
 
 
@@ -90,7 +89,7 @@ class Scanner:
         self.ascii = options.mode != "pokemon"
         self.pokemon = charmap is not None and options.mode != "ascii"
         if options.ascii_terminators == (0,):
-            self._ascii_run = _ASCII_RUN
+            self._ascii_run = ASCII_RUN
         else:
             printable = bytes(b for b in (9, 10, 13, *range(32, 127)) if b not in options.ascii_terminators)
             self._ascii_run = re.compile(_byte_class(printable) + b"+")
