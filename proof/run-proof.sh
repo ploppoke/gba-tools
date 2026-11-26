@@ -34,14 +34,19 @@ count 'fufufu clang plain' "$CLANG_ROM" "$FUFUFU_TREE" clang
 count 'Moemon Expansion / GCC' "$MOEMON_ROM" "$MOEMON_TREE" gcc
 count 'RFU diagnostic branch / clang' "$RFU_ROM" "$RFU_TREE" clang
 
-printf '\n== Short text samples ==\n'
-command_print strings "$AGBCC_ROM" --mode ascii --profile agbcc --match 'pokemon emerald version' --start 0x100 --end 0x125 --limit 1
+printf '\n== Short charmap samples ==\n'
+command_print text decode "$AGBCC_ROM" 0x082ee308 --target-tree "$EMERALD_TREE" --length 32
 command_print strings "$AGBCC_ROM" --mode pokemon --profile agbcc --target-tree "$EMERALD_TREE" --start 0x5eb960 --end 0x5eb980 --limit 1
-command_print strings "$GCC_ELF" --mode ascii --profile gcc --no-suffixes --match 'include/move.h' --limit 1
+command_print text decode "$GCC_ELF" 0x08444050 --target-tree "$FUFUFU_TREE" --length 32
 command_print strings "$GCC_ELF" --mode pokemon --profile gcc --target-tree "$FUFUFU_TREE" --start 0x39bfa2 --end 0x39bfd0 --limit 1
 command_print strings "$CLANG_ROM" --mode pokemon --profile clang --target-tree "$FUFUFU_TREE" --start 0x3adf91 --end 0x3adfb0 --limit 1
-command_print text decode "$CLANG_ROM" 0x083adf91 --target-tree "$FUFUFU_TREE" --length 32
+command_print text decode "$CLANG_ROM" 0x083bca27 --target-tree "$FUFUFU_TREE" --length 32
+command_print text decode "$CLANG_ROM" 0x083a54e6 --target-tree "$FUFUFU_TREE" --length 5
 command_print text encode 'Round 1' --target-tree "$FUFUFU_TREE" --append FF
+
+printf '\n== Separate ASCII checks ==\n'
+command_print strings "$AGBCC_ROM" --mode ascii --profile agbcc --match 'pokemon emerald version' --start 0x100 --end 0x125 --limit 1
+command_print strings "$GCC_ELF" --mode ascii --profile gcc --no-suffixes --match 'include/move.h' --limit 1
 
 printf '\n== Pointer table and references in clang ELF ==\n'
 command_print tables "$CLANG_ELF" --target-tree "$FUFUFU_TREE" --profile clang --start 0x084433cc --end 0x084433dc --limit 1

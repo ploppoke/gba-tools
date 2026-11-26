@@ -49,26 +49,49 @@ bdeb7360f640bb55af766e7e7b369a8ada58d6f62f233ba4fa178ffd7ca617dd  fufufu-rfu-dia
 
 </details>
 
-## Small samples extracted by the CLI
+## Game text across AGBCC, GCC and clang
 
 ```console
-$ python3 -m gba_tools strings ../emerald/pokeemerald.gba --mode ascii --profile agbcc --match 'pokemon emerald version' --start 0x100 --end 0x125 --limit 1
-0x00000108 0x08000108 [ascii] pokemon emerald version
+$ python3 -m gba_tools text decode ../emerald/pokeemerald.gba 0x082ee308 --target-tree ../emerald --length 32
+{STR_VAR_1} has contacted you.{PAUSE}\x3C
 $ python3 -m gba_tools strings ../emerald/pokeemerald.gba --mode pokemon --profile agbcc --target-tree ../emerald --start 0x5eb960 --end 0x5eb980 --limit 1
 0x005EB960 0x085EB960 [pokemon] Continue BOX operations?
-$ python3 -m gba_tools strings "$GCC" --mode ascii --profile gcc --no-suffixes --match 'include/move.h' --limit 1
-0x003FCF48 0x083FBF48 .rodata [ascii] include/move.h
+$ python3 -m gba_tools text decode "$GCC" 0x08444050 --target-tree ../fufufu --length 32
+{PLAY_SE}\x11\x00{B_LINK_OPPONENT1_NAME} fled!
 $ python3 -m gba_tools strings "$GCC" --mode pokemon --profile gcc --target-tree ../fufufu --start 0x39bfa2 --end 0x39bfd0 --limit 1
 0x0039BFA2 0x0839AFA2 .rodata.compound_string sCompoundString_c415e50315dbb1ad [pokemon] Options ID: {STR_VAR_2}
 $ python3 -m gba_tools strings "$CLANG.gba" --mode pokemon --profile clang --target-tree ../fufufu --start 0x3adf91 --end 0x3adfb0 --limit 1
 0x003ADF91 0x083ADF91 [pokemon] Expansion Version
-$ python3 -m gba_tools text decode "$CLANG.gba" 0x083adf91 --target-tree ../fufufu --length 32
-Expansion Version
+$ python3 -m gba_tools text decode "$CLANG.gba" 0x083bca27 --target-tree ../fufufu --length 32
+{PKMN} Box Link
+$ python3 -m gba_tools text decode "$CLANG.gba" 0x083a54e6 --target-tree ../fufufu --length 5
+{PLAYER}.\p
 $ python3 -m gba_tools text encode 'Round 1' --target-tree ../fufufu --append FF
 CC E3 E9 E2 D8 00 A2 FF
 ```
 
 `gba-text dump --target-tree ../fufufu --aliases-only --limit 3` shows, for example, `01` with aliases `À`, `あ`, `{NAME_MOM}`, and `{WHITE}`; Latin preference displays `À`. The parser loaded 1,094 declarations into 973 byte sequences, 98 of which have multiple declarations.
+
+The same `FD 01 AD FB FF` tail appears at GCC ELF file offset `0x38A597` and clang ROM offset `0x3A54E6`. `{PLAYER}` is the chosen alias for `FD 01`, not a claim about the originating renderer. The short excerpts above exercise real data arrays and are covered by the [round-trip tests](../tests/test_game_strings.py).
+
+The GCC sample with `{STR_VAR_2}` also survives a versioned dump round trip:
+
+```console
+$ python3 -m gba_tools strings "$GCC" --profile gcc --mode pokemon --target-tree ../fufufu --start 0x39bfa2 --end 0x39bfd0 --limit 1 --format jsonl |
+> python3 -m gba_tools text validate - --artifact "$GCC" --charmap ../fufufu/charmap.txt
+valid v1 records: 1
+```
+
+### Separate ASCII checks
+
+These identify an ASCII build label and an include path, not game dialogue. A missing non-fatal assert diagnostic in a release build is not evidence that game text is hidden.
+
+```console
+$ python3 -m gba_tools strings ../emerald/pokeemerald.gba --mode ascii --profile agbcc --match 'pokemon emerald version' --start 0x100 --end 0x125 --limit 1
+0x00000108 0x08000108 [ascii] pokemon emerald version
+$ python3 -m gba_tools strings "$GCC" --mode ascii --profile gcc --no-suffixes --match 'include/move.h' --limit 1
+0x003FCF48 0x083FBF48 .rodata [ascii] include/move.h
+```
 
 ## One actual pointer table and its references
 

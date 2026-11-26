@@ -9,3 +9,5 @@ dist/
 *.map
 !/README.md
 !/proof/REPORT.md
+!/docs/STRING_FORMAT.md
+!/TASKS.md

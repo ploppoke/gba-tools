@@ -27,7 +27,8 @@ PROFILE=auto
 
 gba-strings "$ROM" --charmap "$CHARMAP" --profile "$PROFILE" --count
 gba-strings "$ELF" --mode ascii --profile "$PROFILE" --format tsv --limit 20
-gba-strings "$ROM" --mode pokemon --charmap "$CHARMAP" --start 0x08300000 --end 0x08400000 --json --limit 20
+gba-strings "$ROM" --mode pokemon --charmap "$CHARMAP" --start 0x08300000 --end 0x08400000 --format jsonl --limit 20 > strings.jsonl
+gba-text validate strings.jsonl --artifact "$ROM" --charmap "$CHARMAP"
 
 gba-text decode "$ROM" 0x083ADF91 --length 32 --charmap "$CHARMAP"
 gba-text encode 'Hello\p{PLAYER}!' --charmap "$CHARMAP" --append FF
@@ -43,6 +44,8 @@ gba-info "$ROM"
 ```
 
 Example locations are illustrative. Numeric locations accept decimal or `0x`-prefixed hexadecimal. Values in `0x08000000`–`0x09FFFFFF` denote ROM addresses (the full 32 MiB first Game Pak window); other values denote file offsets. For a raw ROM, address = `0x08000000` + offset. ELF file offsets are not ROM offsets: use the reported address or the mapped section. `--start` is inclusive, `--end` exclusive. JSON and TSV use integer offsets and addresses; human output displays hexadecimal. `--limit` limits rows printed, not work already needed to discover them; `--count` ignores the row limit.
+
+Use [STRING_FORMAT.md](docs/STRING_FORMAT.md) for the versioned JSONL/TSV schema, control bytes and validation. ASCII diagnostics are not game-text evidence; release builds may drop non-fatal asserts.
 
 ## Charmap and text controls
 
@@ -103,4 +106,4 @@ Before replacing actual text, verify that the encoded bytes fit the existing sto
 
 ## Related
 
-[fufufu’s O-MVLL build guide](https://github.com/ploppoke/pokeemerald-fufufu/blob/main/OBFUSCATION.md) covers build-side obfuscation. `gba-tools` is its companion for ROM dumping and inspection, not deobfuscation: the current dumpers target unobfuscated ROMs.
+[fufufu’s O-MVLL build guide](https://github.com/ploppoke/pokeemerald-fufufu/blob/main/OBFUSCATION.md) covers build-side obfuscation in selected C translation units only. It does not protect whole-ROM text, and string keys are not secrets. `gba-tools` is the ROM dumping and inspection companion; the current dumpers target unobfuscated ROMs.
