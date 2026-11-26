@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gba-tools"
+version = "0.1.0"
+description = "Inspect, compare, and patch unobfuscated GBA ROMs and ARM ELFs"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.scripts]
+gba-strings = "gba_tools.cli:strings_main"
+gba-text = "gba_tools.cli:text_main"
+gba-tables = "gba_tools.cli:tables_main"
+gba-refs = "gba_tools.cli:refs_main"
+gba-syms = "gba_tools.cli:syms_main"
+gba-diff = "gba_tools.cli:diff_main"
+gba-info = "gba_tools.cli:info_main"
+gba-patch = "gba_tools.cli:patch_main"
+
+[tool.setuptools]
+packages = ["gba_tools"]
